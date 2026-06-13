@@ -1031,4 +1031,22 @@ Random.seed!(100)
         @test isapprox(coeffss[1], coeffss[2]; atol=10000eps())
         @test isapprox(coeffss[1][ash_mode_index(DriscollHealyGrid(lmax), s, l, m)], 1; atol=10000eps())
     end
+
+    # resampling: zero-padding then truncating is the identity; padding to a
+    # finer grid reproduces the same field values at the analytic level
+    for (s, l, m) in ((0, 2, 1), (-1, 3, -2))
+        lmax, lmax2 = 6, 10
+        g1, g2 = DriscollHealyGrid(lmax), EquiangularGrid(lmax2)
+        flm = zeros(Complex{Float64}, ash_nmodes(g1))
+        flm[ash_mode_index(g1, s, l, m)] = 1
+        flm2 = ash_resample(g2, flm, g1, s)
+        @test flm2[ash_mode_index(g2, s, l, m)] == 1
+        @test count(!iszero, flm2) == 1
+        @test ash_resample(g1, flm2, g2, s) == flm
+        # evaluating the padded coefficients on the finer grid gives the mode
+        f2 = ash_evaluate(g2, flm2, s)
+        f2′ = [Complex{Float64}(AbstractSphericalHarmonics.sYlm(Val(s), Val(l), Val(m), ash_point_coord(g2, ij)...))
+               for ij in CartesianIndices(ash_grid_size(g2))]
+        @test isapprox(f2, f2′; atol=10000eps())
+    end
 end

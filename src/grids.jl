@@ -159,3 +159,26 @@ function ash_ethbar!(grid::SphereGrid, ðflm::AbstractVector{<:Complex}, flm::Ab
     return ðflm
 end
 ash_ethbar(grid::SphereGrid, flm::AbstractVector{<:Complex}, s::Integer) = ash_ethbar!(grid, similar(flm), flm, s)
+
+################################################################################
+# Resampling between band limits
+
+export ash_resample
+"""
+    ash_resample(grid′::SphereGrid, flm::AbstractVector, grid::SphereGrid, s::Integer)
+
+Re-expand the coefficients `flm` of a spin-`s` field on `grid` in the
+coefficient layout of `grid′`: modes with `l ≤ min(lmax, lmax′)` are copied,
+all others are zero (spectral truncation or zero-padding).  Since the
+canonical coefficient layout is backend-independent, the grids may belong to
+different backends.
+"""
+function ash_resample(grid′::SphereGrid, flm::AbstractVector, grid::SphereGrid, s::Integer)
+    @assert length(flm) == ash_nmodes(grid)[1]
+    flm′ = zeros(eltype(flm), ash_nmodes(grid′))
+    for l in abs(Int(s)):min(grid.lmax, grid′.lmax), m in (-l):l
+        i = l^2 + l + m + 1
+        flm′[i] = flm[i]
+    end
+    return flm′
+end
