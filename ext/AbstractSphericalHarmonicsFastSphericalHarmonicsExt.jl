@@ -19,6 +19,7 @@ using AbstractSphericalHarmonics
 const ASH = AbstractSphericalHarmonics
 import FastSphericalHarmonics
 const FSH = FastSphericalHarmonics
+const FT = FSH.FastTransforms
 
 _N(grid::EquiangularGrid) = grid.lmax + 1
 
@@ -49,8 +50,29 @@ end
 ASH.ash_thetas(grid::EquiangularGrid) = FSH.sph_points(_N(grid))[1]
 ASH.ash_phis(grid::EquiangularGrid) = FSH.sph_points(_N(grid))[2]
 
-# Plan caches, keyed (s, N) as in FSH
+# Plan caches, keyed (s, N) as in FSH, and work arrays, keyed N. The plans
+# contain work arrays as well. Use them only inside `_with_work`.
 const SPINSPH_CACHE = FSH.SpinSphPlanCache{Complex{Float64}}()
+const WORK_CACHE = Dict{Int,Matrix{Complex{Float64}}}()
+
+"""
+Call `f(C)` with an `N × (2N−1)` work array `C`, with exclusive access to
+the caches and to FFTW
+"""
+function _with_work(f, N::Int)
+    ASH._with_fftw() do
+        C = get!(() -> Matrix{Complex{Float64}}(undef, N, 2N - 1), WORK_CACHE, N)
+        # Use a single OpenMP thread. Small transforms are much faster this way.
+        # Several threads also give wrong results on macOS when called from
+        # Julia tasks, since libomp there identifies threads by their stack.
+        # This setting is specific to the current OS thread, so we need to make
+        # it every time.
+        FT.ft_set_num_threads(1)
+        FT.ft_fftw_plan_with_nthreads(1)
+        f(C)
+    end
+    return nothing
+end
 
 "Sign relating FSH's harmonic basis to the canonical (Wikipedia) one"
 _basis_sign(s::Int, m::Int) = isodd(max(m, -s)) ? -1 : 1
@@ -58,10 +80,14 @@ _basis_sign(s::Int, m::Int) = isodd(max(m, -s)) ? -1 : 1
 function ASH.ash_transform!(
     grid::EquiangularGrid, flm::AbstractVector{<:Complex}, f::AbstractMatrix{<:Complex}, s::Integer
 )
-    C = FSH.spinsph_transform(Matrix{Complex{Float64}}(f), Int(s); cache=SPINSPH_CACHE)
-    fill!(flm, 0)
-    for l in abs(Int(s)):(grid.lmax), m in (-l):l
-        flm[l^2 + l + m + 1] = _basis_sign(Int(s), m) * C[FSH.spinsph_mode(Int(s), l, m)]
+    size(f) == ASH.ash_grid_size(grid) || throw(DimensionMismatch("Array size does not match grid"))
+    _with_work(_N(grid)) do C
+        copyto!(C, f)
+        FSH.spinsph_transform!(C, Int(s); cache=SPINSPH_CACHE)
+        fill!(flm, 0)
+        for l in abs(Int(s)):(grid.lmax), m in (-l):l
+            flm[l^2 + l + m + 1] = _basis_sign(Int(s), m) * C[FSH.spinsph_mode(Int(s), l, m)]
+        end
     end
     return flm
 end
@@ -69,12 +95,15 @@ end
 function ASH.ash_evaluate!(
     grid::EquiangularGrid, f::AbstractMatrix{<:Complex}, flm::AbstractVector{<:Complex}, s::Integer
 )
-    N = _N(grid)
-    C = zeros(Complex{Float64}, N, 2N - 1)
-    for l in abs(Int(s)):(grid.lmax), m in (-l):l
-        C[FSH.spinsph_mode(Int(s), l, m)] = _basis_sign(Int(s), m) * flm[l^2 + l + m + 1]
+    size(f) == ASH.ash_grid_size(grid) || throw(DimensionMismatch("Array size does not match grid"))
+    _with_work(_N(grid)) do C
+        fill!(C, 0)
+        for l in abs(Int(s)):(grid.lmax), m in (-l):l
+            C[FSH.spinsph_mode(Int(s), l, m)] = _basis_sign(Int(s), m) * flm[l^2 + l + m + 1]
+        end
+        FSH.spinsph_evaluate!(C, Int(s); cache=SPINSPH_CACHE)
+        copyto!(f, C)
     end
-    f .= FSH.spinsph_evaluate(C, Int(s); cache=SPINSPH_CACHE)
     return f
 end
 

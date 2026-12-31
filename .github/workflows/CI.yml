@@ -16,6 +16,9 @@ permissions:
   actions: write
   contents: read
 
+env:
+  JULIA_NUM_THREADS: 4 # for the tests of concurrent transforms
+
 jobs:
   test:
     name: Julia ${{ matrix.version }} / ${{ matrix.os }} / ${{ matrix.arch }}
