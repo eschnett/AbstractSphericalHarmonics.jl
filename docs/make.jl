@@ -1,7 +1,7 @@
 # Generate documentation with this command:
-# (cd docs && julia make.jl)
-
-push!(LOAD_PATH, "..")
+# julia --project=docs -e 'using Pkg; Pkg.instantiate()'
+# julia --project=docs docs/make.jl
+# (requires Julia 1.11 or later, for the `[sources]` section in `docs/Project.toml`)
 
 using Documenter
 using AbstractSphericalHarmonics

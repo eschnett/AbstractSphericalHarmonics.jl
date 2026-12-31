@@ -11,6 +11,11 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
+# `actions: write` lets julia-actions/cache delete outdated caches.
+permissions:
+  actions: write
+  contents: read
+
 jobs:
   test:
     name: Julia ${{ matrix.version }} / ${{ matrix.os }} / ${{ matrix.arch }}
@@ -23,20 +28,23 @@ jobs:
         include:
           - arch: "x64"
             os: "macOS-15-intel"
-            version: "1.12"
+            version: "1.13"
           - arch: "x64"
             os: "ubuntu-24.04"
-            version: "1.12"
+            version: "1.13"
           - arch: "x64"
             os: "windows-2025"
-            version: "1.12"
+            version: "1.13"
           - arch: "arm64"
             os: "macOS-26"
-            version: "1.12"
+            version: "1.13"
           - arch: "arm64"
             os: "ubuntu-24.04-arm"
-            version: "1.12"
+            version: "1.13"
           - arch: "x86"
+            os: "ubuntu-24.04"
+            version: "1.13"
+          - arch: "x64"
             os: "ubuntu-24.04"
             version: "1.12"
           - arch: "x64"
@@ -54,7 +62,7 @@ jobs:
       - uses: julia-actions/setup-julia@v3
         with:
           version: ${{ matrix.version }}
-          arch: ${{matrix.arch}}
+          arch: ${{ matrix.arch }}
       - uses: julia-actions/cache@v3
       - uses: julia-actions/julia-buildpkg@v1
       - uses: julia-actions/julia-runtest@v1
@@ -63,3 +71,31 @@ jobs:
         with:
           token: ${{ secrets.CODECOV_TOKEN }}
           slug: eschnett/AbstractSphericalHarmonics.jl
+
+  # Test with the lowest dependency versions that `[compat]` allows
+  downgrade:
+    name: Lowest dependency versions
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: julia-actions/setup-julia@v3
+        with:
+          # The action's resolver fails on 1.9, and newer versions of
+          # Julia exclude the oldest supported version of StaticArrays.
+          version: "1.10"
+      - uses: julia-actions/cache@v3
+      - uses: julia-actions/julia-downgrade-compat@v2
+        with:
+          # Without `test`, the backends would be tested at their latest versions
+          projects: ., test
+      # Don't use `Pkg.test` (julia-runtest) since it may upgrade the dependencies again
+      - name: Run tests
+        run: |
+          julia --project=test --color=yes --check-bounds=yes -e '
+            using Pkg
+            Pkg.develop(PackageSpec(path=pwd()))
+            Pkg.instantiate()
+            Pkg.status(; mode=PKGMODE_MANIFEST)
+            include(joinpath(pwd(), "test", "runtests.jl"))
+          '
