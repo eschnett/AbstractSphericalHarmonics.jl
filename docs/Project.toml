@@ -1,5 +1,9 @@
 [deps]
+AbstractSphericalHarmonics = "ee470b23-2871-4f3a-b920-8523874a9e46"
 Documenter = "e30172f5-a6a5-5a46-863b-614d45cd2de4"
+
+[sources]
+AbstractSphericalHarmonics = {path = ".."}
 
 [compat]
 Documenter = "1"

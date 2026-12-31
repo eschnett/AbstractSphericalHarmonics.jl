@@ -4,3 +4,10 @@ updates:
     directory: /
     schedule:
       interval: monthly
+  # Keep the [compat] entries up to date
+  - package-ecosystem: julia
+    directories:
+      - /
+      - /docs
+    schedule:
+      interval: monthly

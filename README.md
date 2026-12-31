@@ -4,7 +4,8 @@ A backend-agnostic interface for spin-weighted spherical harmonic
 transforms on the sphere, plus a tensor calculus (`Tensor`/`SpinTensor`)
 built on top of it.
 
-* [![Documenter](https://img.shields.io/badge/docs-dev-blue.svg)](https://eschnett.github.io/AbstractSphericalHarmonics.jl/dev)
+* [![Documentation (release)](https://img.shields.io/badge/docs-stable-blue.svg)](https://eschnett.github.io/AbstractSphericalHarmonics.jl/stable)
+* [![Documentation (development)](https://img.shields.io/badge/docs-dev-blue.svg)](https://eschnett.github.io/AbstractSphericalHarmonics.jl/dev)
 * [![GitHub
   CI](https://github.com/eschnett/AbstractSphericalHarmonics.jl/workflows/CI/badge.svg)](https://github.com/eschnett/AbstractSphericalHarmonics.jl/actions)
 * [![Codecov](https://codecov.io/gh/eschnett/AbstractSphericalHarmonics.jl/branch/main/graph/badge.svg)](https://codecov.io/gh/eschnett/AbstractSphericalHarmonics.jl)
