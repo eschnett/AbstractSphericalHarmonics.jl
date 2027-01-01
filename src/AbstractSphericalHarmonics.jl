@@ -1,6 +1,7 @@
 module AbstractSphericalHarmonics
 
 using ComputedFieldTypes
+using FFTW: FFTW
 using LinearAlgebra
 using StaticArrays
 

@@ -48,6 +48,17 @@ normalization, `ð ₛYₗₘ = +√((l−s)(l+s+1)) ₛ₊₁Yₗₘ`.  Backend
 layouts and phase conventions are reconciled inside the extensions, and
 cross-backend consistency is enforced by the test suite.
 
+## Threads
+
+All transforms can be called concurrently from several Julia tasks. They
+do not run in parallel, though: The backends use FFTW, whose planner is
+not thread-safe, so that transforms hold a lock that is shared by both
+backends and with FFTW.jl. Each transform uses a single thread.
+
+For `EquiangularGrid`, this changes a setting of FastTransforms.jl: It
+will use a single thread for other calls as well when these are made
+from the same operating system thread.
+
 ## Example
 
 Evaluate the `s=+1, l=1, m=+1` spin-weighted spherical harmonic:

@@ -3,6 +3,7 @@ using LinearAlgebra: norm
 using Random
 using StaticArrays
 using Test
+import FFTW
 import FastSphericalHarmonics
 import SSHT
 
@@ -1049,4 +1050,59 @@ Random.seed!(100)
                for ij in CartesianIndices(ash_grid_size(g2))]
         @test isapprox(f2, f2′; atol=10000eps())
     end
+end
+
+################################################################################
+
+# This tests something only when Julia runs with several threads. Without
+# proper locking, this usually crashes.
+@testset "Concurrent transforms" begin
+    function roundtrip_error(grid, s)
+        rng = MersenneTwister(100)
+        flm = zeros(Complex{Float64}, ash_nmodes(grid))
+        for l in abs(s):ash_lmax(grid), m in (-l):l
+            flm[ash_mode_index(grid, s, l, m)] = randn(rng, Complex{Float64})
+        end
+        return maximum(maximum(abs, ash_transform(grid, ash_evaluate(grid, flm, s), s) - flm) for iter in 1:5)
+    end
+    transforms = [
+        Threads.@spawn(roundtrip_error(mkgrid(lmax), s)) for mkgrid in (DriscollHealyGrid, EquiangularGrid), lmax in 4:40, s in 0:1
+    ]
+    # The backends share FFTW's planner with FFTW.jl
+    plans = [Threads.@spawn FFTW.plan_fft(zeros(Complex{Float64}, n)) for n in 100:500]
+    foreach(wait, plans)
+    @test all(fetch(t) < 1e-10 for t in transforms)
+end
+
+@testset "FFTW thread setting is preserved" begin
+    nthreads = FFTW.get_num_threads()
+    try
+        FFTW.set_num_threads(3)
+        for grid in (DriscollHealyGrid(7), EquiangularGrid(7))
+            ash_transform(grid, ash_evaluate(grid, zeros(Complex{Float64}, ash_nmodes(grid)), 0), 0)
+            @test FFTW.get_num_threads() == 3
+        end
+    finally
+        FFTW.set_num_threads(nthreads)
+    end
+end
+
+@testset "EquiangularGrid: in-place transforms do not allocate arrays" begin
+    grid = EquiangularGrid(20)
+    flm = zeros(Complex{Float64}, ash_nmodes(grid))
+    f = zeros(Complex{Float64}, ash_grid_size(grid))
+    transform_allocated(flm, f) = @allocated ash_transform!(grid, flm, f, 0)
+    evaluate_allocated(f, flm) = @allocated ash_evaluate!(grid, f, flm, 0)
+    transform_allocated(flm, f)
+    evaluate_allocated(f, flm)
+    @test transform_allocated(flm, f) < sizeof(f) ÷ 10
+    @test evaluate_allocated(f, flm) < sizeof(f) ÷ 10
+end
+
+@testset "EquiangularGrid: array sizes are checked" begin
+    grid = EquiangularGrid(4)
+    flm = zeros(Complex{Float64}, ash_nmodes(grid))
+    f = zeros(Complex{Float64}, ash_grid_size(EquiangularGrid(5)))
+    @test_throws DimensionMismatch ash_transform!(grid, flm, f, 0)
+    @test_throws DimensionMismatch ash_evaluate!(grid, f, flm, 0)
 end

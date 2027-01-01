@@ -42,7 +42,9 @@ ASH.ash_phis(grid::DriscollHealyGrid) = [SSHT.sampling_dh_p2phi(p, _L(grid)) for
 function ASH.ash_transform!(
     grid::DriscollHealyGrid, flm::AbstractVector{<:Complex}, f::AbstractMatrix{<:Complex}, s::Integer
 )
-    SSHT.core_dh_forward_sov!(flm, f, _L(grid), Int(s))
+    ASH._with_fftw() do
+        SSHT.core_dh_forward_sov!(flm, f, _L(grid), Int(s))
+    end
     # canonical layout: entries with l < |s| are zero
     for l in 0:min(abs(Int(s)) - 1, grid.lmax), m in (-l):l
         flm[l^2 + l + m + 1] = 0
@@ -53,7 +55,10 @@ end
 function ASH.ash_evaluate!(
     grid::DriscollHealyGrid, f::AbstractMatrix{<:Complex}, flm::AbstractVector{<:Complex}, s::Integer
 )
-    return SSHT.core_dh_inverse_sov!(f, flm, _L(grid), Int(s))
+    ASH._with_fftw() do
+        SSHT.core_dh_inverse_sov!(f, flm, _L(grid), Int(s))
+    end
+    return f
 end
 
 end

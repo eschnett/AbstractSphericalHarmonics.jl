@@ -92,6 +92,12 @@ ash_phis(grid::SphereGrid) = _backend_error(grid)
 ash_ntheta(grid::SphereGrid) = _backend_error(grid)
 ash_nphi(grid::SphereGrid) = _backend_error(grid)
 
+# Both backends call C libraries that use FFTW's planner. There is only one
+# planner per process, shared with FFTW.jl, and it is not thread-safe. Hence
+# all backends have to run their transforms via this function: It holds
+# FFTW.jl's lock while calling `f`, and makes FFTW create single-threaded plans.
+_with_fftw(f) = FFTW.set_num_threads(f, 1)
+
 export ash_transform!, ash_transform, ash_evaluate!, ash_evaluate
 
 "Transform grid values of a spin-`s` field to coefficients (canonical layout)"
