@@ -1068,8 +1068,12 @@ end
     transforms = [
         Threads.@spawn(roundtrip_error(mkgrid(lmax), s)) for mkgrid in (DriscollHealyGrid, EquiangularGrid), lmax in 4:40, s in 0:1
     ]
-    # The backends share FFTW's planner with FFTW.jl
-    plans = [Threads.@spawn FFTW.plan_fft(zeros(Complex{Float64}, n)) for n in 100:500]
+    # The backends share FFTW's planner with FFTW.jl. Create single-threaded
+    # plans: Loading FastTransforms makes FFTW use several threads by default,
+    # and multi-threaded plans crash in tasks with copied stacks
+    # (<https://github.com/JuliaMath/FFTW.jl/issues/346>). Julia uses these when
+    # there are many tasks, on 32-bit Linux for more than 500.
+    plans = [Threads.@spawn FFTW.plan_fft(zeros(Complex{Float64}, n); num_threads=1) for n in 100:500]
     foreach(wait, plans)
     @test all(fetch(t) < 1e-10 for t in transforms)
 end
