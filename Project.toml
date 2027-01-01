@@ -1,6 +1,6 @@
 name = "AbstractSphericalHarmonics"
 uuid = "ee470b23-2871-4f3a-b920-8523874a9e46"
-version = "1.2.0"
+version = "1.2.1"
 authors = ["Erik Schnetter <schnetter@gmail.com>"]
 
 [deps]
